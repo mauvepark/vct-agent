@@ -69,7 +69,11 @@ def run_sql(query):
 
 
 def final_answer(answer, value, answerable):
-    """End the run with a structured result. An unanswerable question never has a value."""
+    """End the run with a structured result, or return an error if the result is malformed."""
+    if "</" in answer or "<parameter" in answer:
+        return {"error": "The answer text contains formatting tags. Send it again as plain text."}
+    if answerable and value in (None, "", []):
+        return {"error": "An answerable question needs a value. Send the answer again with one."}
     return {"answer": answer, "value": value if answerable else None, "answerable": answerable}
 
 
@@ -118,14 +122,15 @@ TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "answer": {
-                    "type": "string",
-                    "description": "Plain-English reply shown to the user.",
+                # The answer text goes last: when it came first, the value sometimes leaked into it.
+                "answerable": {
+                    "type": "boolean",
+                    "description": "False if the data cannot answer the question.",
                 },
                 "value": {
                     "description": (
-                        "The key result on its own: a number, a name, or a list of names in "
-                        "ranked order. Null if the question is unanswerable."
+                        "The key result on its own: a number (1513, not '1513'), a name, or a list "
+                        "of names in ranked order. Null if the question is unanswerable."
                     ),
                     "anyOf": [
                         {"type": "number"},
@@ -134,12 +139,12 @@ TOOLS = [
                         {"type": "null"},
                     ],
                 },
-                "answerable": {
-                    "type": "boolean",
-                    "description": "False if the data cannot answer the question.",
+                "answer": {
+                    "type": "string",
+                    "description": "Plain-English reply shown to the user.",
                 },
             },
-            "required": ["answer", "value", "answerable"],
+            "required": ["answerable", "value", "answer"],
             "additionalProperties": False,
         },
     },
